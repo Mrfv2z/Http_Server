@@ -415,6 +415,42 @@ func (apiCfg *apiConfig) UserUpdate(w http.ResponseWriter, r *http.Request) {
 
 }
 
+func (apiCfg *apiConfig) ValidateChirp(w http.ResponseWriter, r *http.Request) {
+	decoder := json.NewDecoder(r.Body)
+	var chirp Chirp
+	if err := decoder.Decode(&chirp); err != nil {
+		respondWithError(w, 400, "Failed to decode")
+		return
+	}
+
+	if utf8.RuneCountInString(chirp.Body) > 140 {
+		respondWithError(w, 400, "Chirp is too long")
+		return
+	}
+
+	profaneWords := []string{"kerfuffle", "sharbert", "fornax"}
+	cleanedBody := chirp.Body
+
+	for _, word := range profaneWords {
+		for {
+			lowerBody := strings.ToLower(cleanedBody)
+			index := strings.Index(lowerBody, word)
+
+			if index == -1 {
+				break
+			}
+
+			cleanedBody = cleanedBody[:index] + "****" + cleanedBody[index+len(word):]
+		}
+	}
+
+	respondWithJSON(w, 200, struct {
+		CleanedBody string `json:"cleaned_body"`
+	}{
+		CleanedBody: cleanedBody,
+	})
+}
+
 func (apiCfg *apiConfig) DeleteChirp(w http.ResponseWriter, r *http.Request) {
 	token, err := auth.GetBearerToken(r.Header)
 	if err != nil {
